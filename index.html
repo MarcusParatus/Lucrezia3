@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SALUS - L'Edizione Digitale</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Google Fonts per un look editoriale -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;0,900;1,400&family=Merriweather:wght@300;400;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        headline: ['"Playfair Display"', 'serif'],
+                        body: ['"Merriweather"', 'serif'],
+                    },
+                    colors: {
+                        paper: '#fdfbf7', // Colore carta crema
+                        ink: '#1a1a1a',   // Nero non assoluto per il testo
+                        paperShadow: '#e3e0d6'
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* STRUTTURA LIBRO/GIORNALE 3D */
+        body {
+            background-color: #2c2c2c; /* Tavolo scuro */
+            perspective: 2500px; /* Prospettiva profonda per realismo */
+            overflow: hidden;
+        }
+
+        #newspaper-container {
+            position: relative;
+            transform-style: preserve-3d;
+            width: 100%;
+            max-width: 1000px;
+            height: 90vh;
+            margin: 0 auto;
+        }
+
+        .sheet {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #fdfbf7;
+            /* L'ancora è a SINISTRA, come la rilegatura di un giornale */
+            transform-origin: left center; 
+            transition: transform 1.2s cubic-bezier(0.645, 0.045, 0.355, 1); /* Movimento fluido "pesante" */
+            transform-style: preserve-3d;
+            box-shadow: 
+                inset 20px 0 30px -10px rgba(0,0,0,0.1), /* Ombra interna piega */
+                5px 5px 15px rgba(0,0,0,0.1); /* Ombra esterna */
+            border-left: 1px solid #d1d1d1; /* Linea rilegatura */
+            overflow: hidden;
+            backface-visibility: hidden; /* Nasconde il retro per semplicità in questo modello a stack */
+        }
+
+        /* TEXTURE CARTA */
+        .paper-texture {
+            background-image: url("data:image/svg+xml,%3Csvg width='100' height='100' viewBox='0 0 100 100' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M11 18c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm48 25c3.866 0 7-3.134 7-7s-3.134-7-7-7-7 3.134-7 7 3.134 7 7 7zm-43-7c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm63 31c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM34 90c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zm56-76c1.657 0 3-1.343 3-3s-1.343-3-3-3-3 1.343-3 3 1.343 3 3 3zM12 86c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm28-65c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm23-11c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-6 60c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm29 22c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zM32 63c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm57-13c2.76 0 5-2.24 5-5s-2.24-5-5-5-5 2.24-5 5 2.24 5 5 5zm-9-21c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM60 91c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM35 41c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2zM12 60c1.105 0 2-.895 2-2s-.895-2-2-2-2 .895-2 2 .895 2 2 2z' fill='%239C92AC' fill-opacity='0.05' fill-rule='evenodd'/%3E%3C/svg%3E");
+        }
+
+        /* CLASSI PER STATO SFOGLIO */
+        .sheet.flipped {
+            transform: rotateY(-180deg); /* Ruota completamente a sinistra */
+            pointer-events: none; /* Non cliccabile quando girata */
+        }
+
+        /* Gestione Z-Index dinamica via JS, ma base qui */
+        .sheet-content {
+            height: 100%;
+            overflow-y: auto;
+            padding: 40px 60px; /* Margini ampi da giornale */
+        }
+        
+        /* Scrollbar personalizzata sottile per contenuti lunghi */
+        .sheet-content::-webkit-scrollbar { width: 6px; }
+        .sheet-content::-webkit-scrollbar-thumb { background-color: #ccc; border-radius: 3px; }
+
+        /* Elementi tipografici */
+        .drop-cap {
+            float: left;
+            font-size: 3.5rem;
+            line-height: 0.8;
+            font-weight: 700;
+            margin-right: 8px;
+            margin-top: 4px;
+            font-family: 'Playfair Display', serif;
+        }
+
+        .newspaper-header {
+            border-bottom: 2px double #1a1a1a;
+            border-top: 1px solid #1a1a1a;
+            padding: 10px 0;
+            margin-bottom: 20px;
+            text-align: center;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            font-size: 0.8rem;
+        }
+    </style>
+</head>
+<body class="flex items-center justify-center h-screen w-screen">
+
+    <!-- Sfondo "Scrivania" -->
+    <div class="absolute inset-0 z-0 bg-neutral-800 bg-[url('https://www.transparenttextures.com/patterns/wood-pattern.png')] opacity-50"></div>
+
+    <!-- CONTENITORE GIORNALE -->
+    <div id="newspaper-container" class="shadow-2xl">
+
+        <!-- PAGINA 1: COPERTINA -->
+        <div class="sheet z-[9] paper-texture" id="page-1">
+            <div class="sheet-content flex flex-col items-center justify-between text-ink font-headline">
+                
+                <div class="w-full text-center border-b-4 border-black pb-4 mb-4">
+                    <p class="text-xs font-serif italic mb-2 text-gray-500">Edizione Digitale Straordinaria • Anno 2024</p>
+                    <h1 class="text-8xl font-black tracking-tighter uppercase mb-2">SALUS</h1>
+                    <div class="flex justify-between border-t border-black pt-2 text-sm font-bold font-body">
+                        <span>L'INFORMAZIONE CHE CURA</span>
+                        <span>€ 2,50</span>
+                        <span>IL QUOTIDIANO DELLA SALUTE</span>
+                    </div>
+                </div>
+
+                <div class="flex-1 w-full flex flex-col items-center justify-center text-center">
+                    <span class="text-6xl mb-6 block text-green-700">🌿</span>
+                    <h2 class="text-4xl md:text-5xl font-bold leading-tight mb-6 italic">"La salute è conoscenza,<br>libertà e responsabilità"</h2>
+                    <p class="font-body text-xl max-w-lg mx-auto text-gray-700 leading-relaxed">
+                        Un viaggio interattivo attraverso le scelte etiche, il corpo umano, la tecnologia e i diritti fondamentali.
+                    </p>
+                    <div class="mt-12 p-4 border border-gray-400 bg-white/50 w-64 mx-auto">
+                        <p class="text-xs uppercase tracking-widest font-bold">Direttori Responsabili:</p>
+                        <p class="font-body italic mt-1">(Inserire i vostri nomi)</p>
+                    </div>
+                </div>
+
+                <div class="w-full text-center mt-auto pt-8 font-body text-sm text-gray-500">
+                    Clicca sulla freccia in basso a destra per sfogliare
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGINA 2: INDICE (Editoriale) -->
+        <div class="sheet z-[8] paper-texture" id="page-2">
+            <div class="sheet-content font-body text-ink">
+                <div class="newspaper-header">Sommario & Editoriale</div>
+                
+                <h2 class="font-headline text-4xl font-bold mb-6 text-center">Perché questo giornale?</h2>
+                
+                <div class="columns-1 md:columns-2 gap-8 text-justify leading-relaxed text-sm md:text-base border-b border-gray-300 pb-6 mb-6">
+                    <p class="mb-4">
+                        <span class="drop-cap text-green-700">V</span>iviamo in un’epoca in cui prendersi cura della salute non significa solo prevenire le malattie, ma anche saper scegliere. Significa sapersi destreggiare tra notizie vere e false, capire come la tecnologia influenza la nostra mente e conoscere i propri diritti.
+                    </p>
+                    <p>
+                        Questo progetto editoriale nasce tra i banchi di scuola con un obiettivo preciso: trasformare concetti complessi in un'esperienza interattiva. Sfogliando queste pagine, non sarete solo lettori, ma protagonisti attivi.
+                    </p>
+                </div>
+
+                <h3 class="font-headline text-2xl font-bold mb-4 border-l-4 border-green-600 pl-3">In questo numero:</h3>
+                
+                <ul class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <li onclick="goToPage(2)" class="cursor-pointer group border p-3 hover:bg-green-50 transition border-gray-300">
+                        <div class="font-bold text-lg font-headline flex justify-between"><span>Pag. 3 • Immunologia</span> <i class="fa-solid fa-arrow-right opacity-0 group-hover:opacity-100 transition"></i></div>
+                        <p class="text-xs text-gray-500 italic">Il viaggio di una goccia</p>
+                    </li>
+                    <li onclick="goToPage(3)" class="cursor-pointer group border p-3 hover:bg-yellow-50 transition border-gray-300">
+                        <div class="font-bold text-lg font-headline flex justify-between"><span>Pag. 4 • Energia</span> <i class="fa-solid fa-arrow-right opacity-0 group-hover:opacity-100 transition"></i></div>
+                        <p class="text-xs text-gray-500 italic">Calorie in entrata e uscita</p>
+                    </li>
+                    <li onclick="goToPage(4)" class="cursor-pointer group border p-3 hover:bg-purple-50 transition border-gray-300">
+                        <div class="font-bold text-lg font-headline flex justify-between"><span>Pag. 5 • Tech & Mente</span> <i class="fa-solid fa-arrow-right opacity-0 group-hover:opacity-100 transition"></i></div>
+                        <p class="text-xs text-gray-500 italic">Dipendenza digitale</p>
+                    </li>
+                    <li onclick="goToPage(5)" class="cursor-pointer group border p-3 hover:bg-red-50 transition border-gray-300">
+                        <div class="font-bold text-lg font-headline flex justify-between"><span>Pag. 6 • Bioetica</span> <i class="fa-solid fa-arrow-right opacity-0 group-hover:opacity-100 transition"></i></div>
+                        <p class="text-xs text-gray-500 italic">Scelte di fine vita</p>
+                    </li>
+                    <li onclick="goToPage(6)" class="cursor-pointer group border p-3 hover:bg-orange-50 transition border-gray-300">
+                        <div class="font-bold text-lg font-headline flex justify-between"><span>Pag. 7 • Libertà</span> <i class="fa-solid fa-arrow-right opacity-0 group-hover:opacity-100 transition"></i></div>
+                        <p class="text-xs text-gray-500 italic">I confini dell'individuo</p>
+                    </li>
+                    <li onclick="goToPage(7)" class="cursor-pointer group border p-3 hover:bg-teal-50 transition border-gray-300">
+                        <div class="font-bold text-lg font-headline flex justify-between"><span>Pag. 8 • Diritti</span> <i class="fa-solid fa-arrow-right opacity-0 group-hover:opacity-100 transition"></i></div>
+                        <p class="text-xs text-gray-500 italic">Costituzione e salute</p>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- PAGINA 3: IMMUNOLOGIA -->
+        <div class="sheet z-[7] paper-texture" id="page-3">
+            <div class="sheet-content font-body text-ink">
+                <div class="newspaper-header">Scienza & Medicina</div>
+                
+                <h2 class="font-headline text-4xl font-bold mb-2">La Memoria Invisibile</h2>
+                <h3 class="text-lg italic text-gray-600 mb-6 font-serif">Come il nostro corpo impara a difendersi prima della battaglia</h3>
+
+                <div class="flex flex-col md:flex-row gap-6 mb-6">
+                    <div class="md:w-1/2 text-justify text-sm leading-relaxed">
+                        <p class="mb-3">Le cellule-sentinella osservano l'indizio e lo memorizzano. È un meccanismo antico e perfetto: quando il vero virus arriva, il corpo non deve improvvisare, è già pronto. Questa è la base dei vaccini.</p>
+                        <p>Nell'infografica interattiva qui accanto, puoi simulare il percorso di immunizzazione.</p>
+                    </div>
+                    <div class="md:w-1/2 bg-blue-50 border border-blue-200 p-4 shadow-inner">
+                        <h4 class="font-bold font-headline text-center mb-4 uppercase text-sm tracking-wide">Simulazione Risposta Immune</h4>
+                        <div class="relative py-6 px-2">
+                            <div class="absolute top-1/2 left-0 w-full h-1 bg-gray-300 -z-10 transform -translate-y-1/2"></div>
+                            <div id="immunityLine" class="absolute top-1/2 left-0 h-1 bg-blue-600 -z-10 transform -translate-y-1/2 transition-all duration-[2000ms] ease-in-out w-0"></div>
+                            
+                            <div class="flex justify-between w-full">
+                                <div class="w-8 h-8 bg-white border-2 border-blue-600 rounded-full flex items-center justify-center text-xs font-bold">1</div>
+                                <div class="w-8 h-8 bg-white border-2 border-blue-600 rounded-full flex items-center justify-center text-xs font-bold">2</div>
+                                <div class="w-8 h-8 bg-white border-2 border-blue-600 rounded-full flex items-center justify-center text-xs font-bold">3</div>
+                                <div class="w-8 h-8 bg-white border-2 border-blue-600 rounded-full flex items-center justify-center text-xs font-bold">4</div>
+                            </div>
+                        </div>
+                        <button onclick="playImmunity()" class="w-full mt-4 border border-blue-800 text-blue-800 hover:bg-blue-800 hover:text-white font-serif py-1 px-4 transition text-sm font-bold uppercase tracking-wider">Avvia Test</button>
+                    </div>
+                </div>
+
+                <div class="border-t border-b border-gray-300 py-4 mt-4">
+                    <div class="flex items-center gap-4 cursor-pointer hover:opacity-70 transition">
+                        <div class="bg-gray-200 w-24 h-16 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-play text-gray-500"></i>
+                        </div>
+                        <div>
+                            <span class="text-xs font-bold text-red-700 uppercase">Multimedia</span>
+                            <p class="font-headline font-bold leading-tight">Video-approfondimento: La danza dei linfociti T e B</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGINA 4: ENERGIA -->
+        <div class="sheet z-[6] paper-texture" id="page-4">
+            <div class="sheet-content font-body text-ink">
+                <div class="newspaper-header">Alimentazione & Sport</div>
+                
+                <div class="border-4 border-double border-yellow-600 p-6 relative mt-4">
+                    <span class="absolute -top-3 left-1/2 transform -translate-x-1/2 bg-[#fdfbf7] px-4 font-headline font-bold text-xl text-yellow-800">ENERGIA: ENTRATE vs USCITE</span>
+                    
+                    <div class="flex justify-around items-center my-8 text-center font-headline">
+                        <div>
+                            <div class="text-5xl mb-2">🍕</div>
+                            <div class="font-bold text-sm">1 Fetta = 250 Kcal</div>
+                        </div>
+                        <div class="text-3xl font-serif italic text-gray-400">richiede</div>
+                        <div>
+                            <div class="text-5xl mb-2">🚴</div>
+                            <div class="font-bold text-sm">45 Min. Bici</div>
+                        </div>
+                    </div>
+
+                    <div class="bg-white p-4 border border-gray-200 shadow-sm">
+                        <h3 class="font-headline font-bold text-lg mb-3 text-center">QUIZ DELLA SETTIMANA</h3>
+                        <p class="text-center text-sm mb-4 italic">Cosa consuma più calorie in 20 minuti?</p>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button onclick="checkEnergy('risata')" class="p-2 border hover:bg-gray-100 text-sm font-bold">Una risata intensa</button>
+                            <button onclick="checkEnergy('stretching')" class="p-2 border hover:bg-gray-100 text-sm font-bold">Stretching leggero</button>
+                        </div>
+                        <div id="energyResult" class="hidden mt-3 text-center text-sm p-2 bg-gray-100 border-l-4"></div>
+                    </div>
+                </div>
+                
+                <div class="columns-2 gap-6 text-xs text-justify mt-6 leading-relaxed">
+                    <p>Spesso sottovalutiamo quanto "costoso" sia per il corpo bruciare ciò che ingeriamo. L'equilibrio energetico non è solo estetica, è la benzina del motore umano. <br><br> <strong>Lo sapevi?</strong> Il cervello, pur pesando poco, consuma il 20% della nostra energia totale.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGINA 5: TECNOLOGIA -->
+        <div class="sheet z-[5] paper-texture" id="page-5">
+            <div class="sheet-content font-body text-ink">
+                <div class="newspaper-header">Tecnologia & Società</div>
+                <h2 class="font-headline text-4xl font-bold mb-4 text-purple-900">Sempre Connessi?</h2>
+                
+                <div class="float-right w-40 ml-4 mb-4 bg-purple-100 p-3 border border-purple-200 text-center">
+                    <i class="fa-solid fa-mobile-screen text-4xl text-purple-800 mb-2"></i>
+                    <p class="text-xs font-bold leading-tight">La dopamina digitale è il nuovo zucchero?</p>
+                </div>
+
+                <p class="text-justify text-sm mb-6">
+                    <span class="drop-cap text-purple-800">I</span>l telefono rilascia dopamina come un piccolo premio ogni volta che riceviamo una notifica. Questo meccanismo biologico viene sfruttato dalle app per tenerci incollati allo schermo. Ma quanto sei a rischio?
+                </p>
+
+                <div class="border-t border-b border-gray-400 py-4">
+                    <h3 class="font-headline font-bold mb-3 uppercase tracking-wide text-sm">Checklist di Autovalutazione</h3>
+                    <div class="space-y-2 text-sm">
+                        <label class="flex items-center space-x-3 cursor-pointer hover:bg-gray-100 p-1">
+                            <input type="checkbox" class="tech-check accent-purple-700 h-4 w-4">
+                            <span>Sblocchi il telefono senza motivo?</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer hover:bg-gray-100 p-1">
+                            <input type="checkbox" class="tech-check accent-purple-700 h-4 w-4">
+                            <span>Controlli messaggi anche se non vibra?</span>
+                        </label>
+                        <label class="flex items-center space-x-3 cursor-pointer hover:bg-gray-100 p-1">
+                            <input type="checkbox" class="tech-check accent-purple-700 h-4 w-4">
+                            <span>Dormi con lo schermo vicino al cuscino?</span>
+                        </label>
+                    </div>
+                    <button onclick="calcTechScore()" class="mt-4 bg-black text-white font-serif px-6 py-1 text-sm uppercase hover:bg-gray-800 w-full md:w-auto">Calcola il rischio</button>
+                    <div id="techResult" class="hidden mt-3 font-bold text-sm italic border p-2"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGINA 6: BIOETICA -->
+        <div class="sheet z-[4] paper-texture" id="page-6">
+            <div class="sheet-content font-body text-ink">
+                <div class="newspaper-header">Etica & Filosofia</div>
+                
+                <article>
+                    <h2 class="font-headline text-3xl font-bold mb-2">Il confine della vita</h2>
+                    <p class="text-xs font-bold text-gray-500 mb-4">DI MARCO ROSSI E GIULIA BIANCHI</p>
+                    
+                    <div class="bg-gray-100 p-4 border-l-4 border-red-800 mb-6 italic text-sm font-serif text-gray-700">
+                        "La famiglia è divisa tra chi difende la sacralità della vita ad ogni costo e chi vuole alleviare la sofferenza inutile."
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-center text-xs">
+                        <div class="p-3 border border-gray-300">
+                            <div class="text-2xl mb-1">⛪</div>
+                            <h4 class="font-bold uppercase mb-1">Sacralità</h4>
+                            <p>La vita è un dono indisponibile all'uomo.</p>
+                        </div>
+                        <div class="p-3 border border-gray-300">
+                            <div class="text-2xl mb-1">🗽</div>
+                            <h4 class="font-bold uppercase mb-1">Libertà</h4>
+                            <p>Autodeterminazione come valore supremo.</p>
+                        </div>
+                        <div class="p-3 border border-gray-300">
+                            <div class="text-2xl mb-1">⚖️</div>
+                            <h4 class="font-bold uppercase mb-1">Legge</h4>
+                            <p>Equilibrio tra cura e accanimento.</p>
+                        </div>
+                    </div>
+                    <p class="mt-4 text-justify text-sm">
+                        Non esistono risposte facili. La bioetica non offre soluzioni pre-confezionate, ma strumenti per analizzare situazioni complesse dove valori diversi entrano in conflitto.
+                    </p>
+                </article>
+            </div>
+        </div>
+
+        <!-- PAGINA 7: LIBERTA' -->
+        <div class="sheet z-[3] paper-texture" id="page-7">
+            <div class="sheet-content font-body text-ink">
+                <div class="newspaper-header">Opinioni & Dibattito</div>
+                <h2 class="font-headline text-3xl font-bold mb-4 text-orange-800">La mia libertà, la tua salute</h2>
+                
+                <div class="columns-2 gap-6 text-xs text-justify mb-6">
+                    <p>Il concetto di libertà individuale entra in crisi quando le nostre azioni hanno conseguenze biologiche sugli altri. È giusto limitare i movimenti di un individuo per proteggere la collettività? La storia delle pandemie ci pone di fronte a questo dilemma.</p>
+                </div>
+
+                <div class="bg-orange-50 border border-orange-200 p-4 relative">
+                    <div class="absolute -top-3 left-4 bg-[#fdfbf7] px-2 text-xs font-bold text-orange-800 uppercase border border-orange-200">Il Dibattito</div>
+                    
+                    <div class="space-y-4 mt-2">
+                        <div class="text-sm">
+                            <span class="font-bold block text-xs mb-1">VOCE A:</span>
+                            <p class="bg-white p-2 border border-gray-200 italic">"Il mio corpo è mio. Nessuno può impormi trattamenti."</p>
+                        </div>
+                        <div class="text-sm text-right">
+                            <span class="font-bold block text-xs mb-1">VOCE B:</span>
+                            <p class="bg-white p-2 border border-gray-200 italic">"Vero, ma la tua libertà finisce dove inizia il mio rischio di ammalarmi."</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 border-t border-orange-200 pt-4">
+                        <label class="font-bold text-xs uppercase block mb-2">La tua opinione:</label>
+                        <textarea class="w-full border p-2 text-sm bg-white font-serif" rows="2" placeholder="Scrivi qui il tuo pensiero..."></textarea>
+                        <button onclick="alert('Lettera inviata alla redazione!')" class="mt-2 bg-orange-800 text-white text-xs uppercase px-4 py-1 hover:bg-orange-900">Invia alla Redazione</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGINA 8: DIRITTI -->
+        <div class="sheet z-[2] paper-texture" id="page-8">
+            <div class="sheet-content font-body text-ink">
+                <div class="newspaper-header">Legge & Cittadino</div>
+                <h2 class="font-headline text-3xl font-bold mb-4">Articolo 32</h2>
+                
+                <div class="p-6 border-4 border-double border-gray-800 mb-6 bg-white">
+                    <p class="font-headline text-xl text-center font-bold italic">
+                        "La Repubblica tutela la salute come fondamentale diritto dell'individuo e interesse della collettività..."
+                    </p>
+                </div>
+
+                <div class="space-y-4">
+                    <div class="border-b border-gray-300 pb-4">
+                        <p class="font-bold text-sm mb-2">1. Trattamenti Sanitari Obbligatori (TSO)</p>
+                        <p class="text-xs mb-2">Lo Stato può costringere chiunque a curarsi?</p>
+                        <div class="flex gap-2">
+                            <button onclick="showRight(this, false, 'No. Solo per legge e nel rispetto della persona.')" class="border px-3 py-1 text-xs hover:bg-black hover:text-white transition">SÌ</button>
+                            <button onclick="showRight(this, true, 'Esatto. Salvo casi specifici previsti dalla legge.')" class="border px-3 py-1 text-xs hover:bg-black hover:text-white transition">NO</button>
+                        </div>
+                        <p class="feedback text-xs mt-2 font-bold hidden"></p>
+                    </div>
+
+                    <div class="pb-4">
+                        <p class="font-bold text-sm mb-2">2. Consenso Informato</p>
+                        <p class="text-xs mb-2">Il medico deve spiegarti tutto prima di agire?</p>
+                        <div class="flex gap-2">
+                            <button onclick="showRight(this, true, 'Corretto. È alla base del rapporto medico-paziente.')" class="border px-3 py-1 text-xs hover:bg-black hover:text-white transition">SÌ</button>
+                            <button onclick="showRight(this, false, 'Errore. È un diritto inalienabile.')" class="border px-3 py-1 text-xs hover:bg-black hover:text-white transition">NO</button>
+                        </div>
+                        <p class="feedback text-xs mt-2 font-bold hidden"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- PAGINA 9: CONCLUSIONE -->
+        <div class="sheet z-[1] paper-texture" id="page-9">
+            <div class="sheet-content flex flex-col justify-center items-center text-center font-body text-ink">
+                <div class="w-full max-w-md border-t-2 border-b-2 border-black py-12">
+                    <h2 class="font-headline text-5xl font-bold mb-6">Fine Edizione</h2>
+                    <p class="text-lg italic text-gray-600 mb-8">
+                        "La salute è un equilibrio dinamico, non una destinazione finale."
+                    </p>
+                    <div class="text-sm font-bold uppercase tracking-widest mt-8">Progetto SALUS 2024</div>
+                    <div class="text-xs text-gray-500 mt-2">Classe 5^B - Liceo Scientifico</div>
+                </div>
+                <button onclick="closeNewspaper()" class="mt-12 text-xs uppercase border-b border-black pb-1 hover:text-gray-500">Ricomincia la lettura</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- CONTROLLI DI NAVIGAZIONE (Esterni al giornale per non rovinare l'estetica) -->
+    <div class="fixed bottom-24 md:bottom-6 right-6 flex gap-4 z-50">
+        <button id="prevBtn" onclick="prevPage()" class="bg-white text-black w-12 h-12 rounded-full shadow-lg hover:bg-gray-200 transition flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed border border-gray-300">
+            <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <button id="nextBtn" onclick="nextPage()" class="bg-black text-white w-12 h-12 rounded-full shadow-lg hover:bg-gray-800 transition flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed">
+            <i class="fa-solid fa-arrow-right"></i>
+        </button>
+    </div>
+
+    <script>
+        let currentPage = 1;
+        const totalPages = 9;
+        
+        // Assegna Z-Index decrescenti per gestire la sovrapposizione corretta (Stack)
+        const sheets = document.querySelectorAll('.sheet');
+        sheets.forEach((sheet, index) => {
+            sheet.style.zIndex = totalPages - index;
+        });
+
+        function updateButtons() {
+            document.getElementById('prevBtn').disabled = currentPage === 1;
+            document.getElementById('nextBtn').disabled = currentPage === totalPages;
+        }
+
+        function nextPage() {
+            if (currentPage < totalPages) {
+                const currentSheet = document.getElementById(`page-${currentPage}`);
+                currentSheet.classList.add('flipped');
+                currentPage++;
+                updateButtons();
+            }
+        }
+
+        function prevPage() {
+            if (currentPage > 1) {
+                currentPage--;
+                const prevSheet = document.getElementById(`page-${currentPage}`);
+                prevSheet.classList.remove('flipped');
+                updateButtons();
+            }
+        }
+
+        // Navigazione diretta dall'indice
+        function goToPage(pageNum) {
+            // Se la pagina target è avanti
+            while(currentPage < pageNum) {
+                nextPage();
+            }
+            // Se la pagina target è indietro (anche se l'indice è a pag 2, utile per reset)
+            while(currentPage > pageNum && currentPage > 1) {
+                prevPage();
+            }
+        }
+
+        function closeNewspaper() {
+            while(currentPage > 1) {
+                prevPage();
+            }
+        }
+
+        // --- FUNZIONI INTERATTIVE (JS Logica) ---
+
+        function playImmunity() {
+            const line = document.getElementById('immunityLine');
+            line.style.width = '100%';
+            setTimeout(() => { line.style.width = '0%'; }, 2500);
+        }
+
+        function checkEnergy(choice) {
+            const result = document.getElementById('energyResult');
+            result.classList.remove('hidden', 'text-green-800', 'text-orange-800');
+            
+            if (choice === 'stretching') {
+                result.innerHTML = "✅ <strong>Esatto!</strong> Lo stretching attivo consuma più della risata.";
+                result.classList.add('text-green-800', 'bg-green-50');
+            } else {
+                result.innerHTML = "❌ <strong>Quasi!</strong> La risata consuma, ma lo stretching attivo di più.";
+                result.classList.add('text-orange-800', 'bg-orange-50');
+            }
+        }
+
+        function calcTechScore() {
+            const checks = document.querySelectorAll('.tech-check:checked').length;
+            const resDiv = document.getElementById('techResult');
+            resDiv.classList.remove('hidden');
+            
+            if(checks === 0) resDiv.textContent = "✅ Livello sano: Ottimo controllo!";
+            else if (checks < 3) resDiv.textContent = "⚠️ Livello medio: Attento alle abitudini.";
+            else resDiv.textContent = "🚨 Livello alto: Serve un detox digitale!";
+        }
+
+        function showRight(btn, isCorrect, msg) {
+            const feedback = btn.parentElement.nextElementSibling;
+            feedback.classList.remove('hidden', 'text-red-600', 'text-green-600');
+            feedback.textContent = msg;
+            feedback.classList.add(isCorrect ? 'text-green-600' : 'text-red-600');
+        }
+
+        updateButtons();
+    </script>
+</body>
+</html>
